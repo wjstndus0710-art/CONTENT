@@ -1,0 +1,59 @@
+body > .site-tab-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  min-height: 64px;
+  padding-block: 8px;
+  padding-inline: max(16px, calc((100% - 1296px) / 2));
+  background: #fff;
+  border-bottom: 1px solid #e5e7eb;
+  box-shadow: none;
+}
+
+.site-tabs {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.site-tabs a {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: #263447;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.site-tabs a:hover { background: #f4f7fb; }
+.site-tabs a[aria-current="page"] {
+  border-color: #d4e0f1;
+  background: #eaf1fb;
+  color: #2c5186;
+}
+
+body[data-technical].editor-open > .site-tab-header {
+  width: calc(100% - var(--editor-width));
+  padding-inline: 12px;
+}
+body[data-technical].editor-open #technical-list { height: calc(100dvh - 64px); }
+
+@media (max-width: 850px) {
+  .site-tabs { flex-basis: 100%; }
+}
+
+/* Hide the Netlify preview feedback overlay on dashboard pages. */
+[data-netlify-deploy-id][data-netlify-site-id],
+iframe[title="Netlify Drawer"] {
+  display: none !important;
+}
