@@ -23,6 +23,8 @@ let columns = [];
 let rows = [];
 let revision = null;
 let canWrite = false;
+let canReview = false;
+const reviewerStages = ["검토 중", "수정 필요", "검토 완료"];
 let editing = null;
 let busy = false;
 let sort = null;
@@ -139,8 +141,9 @@ function render() {
         item = element("button", value);
         item.className = "record-link";
         item.onclick = () => openRecord(row);
-      } else if (technical && column === "진행 상태" && canWrite) {
-        item = stageSelect(value);
+      } else if (technical && column === "진행 상태" &&
+          (canWrite || (canReview && ["검토 요청", ...reviewerStages].includes(value)))) {
+        item = stageSelect(value, canWrite ? stages : [...new Set([value, ...reviewerStages])]);
         item.setAttribute("aria-label", row.values[0] + " 진행 상태");
         item.onchange = async () => {
           const next = rows.map((entry) => {
@@ -239,11 +242,11 @@ function statusTag(value) {
   return tag;
 }
 
-function stageSelect(value) {
+function stageSelect(value, allowed = stages) {
   const select = element("select", "");
   select.className = "technical-status inline-status";
   if (!value) select.append(new Option("미분류", ""));
-  select.append(...stages.map((stage) => new Option(stage)));
+  select.append(...allowed.map((stage) => new Option(stage)));
   select.value = value;
   select.dataset.status = value;
   return select;
@@ -327,7 +330,7 @@ async function request(method, records) {
 }
 
 async function save(next, message) {
-  if (!canWrite || busy) return false;
+  if ((!canWrite && !canReview) || busy) return false;
   busy = true;
   for (const button of document.querySelectorAll("#record-actions button, #import-csv, #add-record, #close-panel")) button.disabled = true;
   const feedback = panel.open && message !== "진행 상태를 저장했습니다." ? $("#panel-feedback") : $("#feedback");
@@ -467,6 +470,7 @@ async function initialize() {
   try {
     const data = await request("GET");
     ({ columns, revision, canWrite } = data);
+    canReview = data.canReview === true;
     rows = data.records;
     if (technical && canWrite && data.reviewMailConfigured) {
       $("#review-mail-status").hidden = false;
@@ -483,7 +487,7 @@ async function initialize() {
     }
     refreshFilters();
     render();
-    $("#feedback").textContent = canWrite ? "" : "읽기 전용";
+    $("#feedback").textContent = canWrite ? "" : canReview ? "검토자 · 목록에서 담당 원고의 검토 상태를 변경할 수 있습니다." : "읽기 전용";
     $("#add-record").hidden = !canWrite;
     $("#import-technical").hidden = !canWrite;
     $("#import-csv").hidden = technical || !canWrite;

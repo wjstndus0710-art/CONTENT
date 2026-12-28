@@ -122,14 +122,42 @@ function reviewEvents(previous, next, stamp) {
   });
 }
 
-async function technicalWorkspace(request, env, canWrite) {
+const progressColumn = technicalSeed.columns.indexOf("진행 상태");
+const originalColumn = technicalSeed.columns.indexOf("상태");
+const productColumn = technicalSeed.columns.indexOf("제품 구분");
+const reviewerColumn = technicalSeed.columns.indexOf("기술 담당자");
+const reviewStates = new Set(["검토 중", "수정 필요", "검토 완료"]);
+const normalizedStatus = (row) => technicalStatus.resolve(row.values[progressColumn], row.values[originalColumn]);
+const assignedTo = (row, reviewer) => row.values[productColumn] === reviewer.product && row.values[reviewerColumn] === reviewer.name;
+
+function applyReviewChanges(previous, submitted, reviewer) {
+  const assigned = previous.filter((row) => assignedTo(row, reviewer));
+  if (assigned.length !== submitted.length) return null;
+  const submittedById = new Map(submitted.map((row) => [row.id, row]));
+  const updates = new Map();
+  for (const row of assigned) {
+    const candidate = submittedById.get(row.id);
+    if (!candidate) return null;
+    const status = candidate.values[progressColumn];
+    if (status === row.values[progressColumn]) continue;
+    const before = normalizedStatus(row);
+    if (!reviewStates.has(status) || (before !== "검토 요청" && !reviewStates.has(before))) return null;
+    const values = [...row.values];
+    values[progressColumn] = status;
+    updates.set(row.id, { ...row, values });
+  }
+  return previous.map((row) => updates.get(row.id) || row);
+}
+
+async function technicalWorkspace(request, env, canWrite, reviewer) {
   if (request.method === "GET") {
     const saved = await env.BUCKET.get(key);
     const records = saved ? await saved.json() : [];
     return json({
       canWrite,
+      canReview: Boolean(reviewer),
       revision: saved?.httpEtag || null,
-      records,
+      records: reviewer ? records.filter((row) => assignedTo(row, reviewer)) : records,
       columns: technicalSeed.columns,
       reviewMailConfigured: Boolean(reviewMailConfig(env)),
       reviewMailSetup: !env.REVIEW_MAIL_WEBHOOK_URL?.trim() ? "url_missing"
@@ -140,8 +168,8 @@ async function technicalWorkspace(request, env, canWrite) {
   }
   if (request.method !== "PUT")
     return json({ error: "지원하지 않는 요청입니다." }, 405);
-  if (!canWrite)
-    return json({ error: "관리자만 기록을 저장할 수 있습니다." }, 403);
+  if (!canWrite && !reviewer)
+    return json({ error: "저장 권한이 없습니다." }, 403);
   if (request.headers.get("origin") !== new URL(request.url).origin)
     return json({ error: "요청 출처를 확인해 주세요." }, 403);
   if (!request.headers.get("content-type")?.startsWith("application/json"))
@@ -185,7 +213,9 @@ async function technicalWorkspace(request, env, canWrite) {
   );
   const previous = await env.BUCKET.get(key);
   const previousRecords = previous ? await previous.json() : [];
-  const saved = await env.BUCKET.put(key, JSON.stringify(data.records), { onlyIf });
+  const records = reviewer ? applyReviewChanges(previousRecords, data.records, reviewer) : data.records;
+  if (!records) return json({ error: "담당 원고의 검토 상태만 변경할 수 있습니다." }, 403);
+  const saved = await env.BUCKET.put(key, JSON.stringify(records), { onlyIf });
   if (!saved)
     return json(
       {
@@ -195,7 +225,7 @@ async function technicalWorkspace(request, env, canWrite) {
       409,
     );
   const notifications = previousRecords
-    ? await Promise.all(reviewEvents(previousRecords, data.records, saved.etag || saved.httpEtag.replaceAll('"', '')).map(
+    ? await Promise.all(reviewEvents(previousRecords, records, saved.etag || saved.httpEtag.replaceAll('"', '')).map(
         (event) => sendReviewMail(reviewMailConfig(env), event),
       ))
     : [];
@@ -209,8 +239,15 @@ export function createHandler({ identity = getUser, siteStore = getStore, env = 
       const { origin, pathname } = new URL(request.url);
       const admin = env.JOURNAL_ADMIN_EMAIL?.trim().toLowerCase();
       const user = await identity();
-      if (!admin || user?.email?.trim().toLowerCase() !== admin) return json({ error: "관리자 로그인이 필요합니다." }, 401);
+      const email = user?.email?.trim().toLowerCase();
+      const canWrite = Boolean(email && admin && email === admin);
+      const reviewer = !canWrite && email ? [
+        { email: env.JOURNAL_SIEM_REVIEWER_EMAIL?.trim().toLowerCase(), product: "SIEM", name: "이재원" },
+        { email: env.JOURNAL_XCON_REVIEWER_EMAIL?.trim().toLowerCase(), product: "xCon", name: "조준현" },
+      ].find((entry) => entry.email === email) : null;
+      if (!canWrite && !reviewer) return json({ error: "관리자 또는 검토자 로그인이 필요합니다." }, 401);
       if (pathname === "/api/technical-import") {
+        if (!canWrite) return json({ error: "관리자만 원고를 가져올 수 있습니다." }, 403);
         if (request.method !== "POST" || request.headers.get("origin") !== origin) {
           return json({ error: "올바른 원고 가져오기 요청이 필요합니다." }, 403);
         }
@@ -252,8 +289,20 @@ export function createHandler({ identity = getUser, siteStore = getStore, env = 
       };
       const runtime = { ...env, BUCKET };
       const media = technicalMedia.exec(pathname);
-      if (media || pathname === "/api/technical-media") return await serveMedia(request, runtime, true, media?.[1]);
-      return await technicalWorkspace(request, runtime, true);
+      if (media || pathname === "/api/technical-media") {
+        if (reviewer) {
+          if (!media || !["GET", "HEAD"].includes(request.method)) return json({ error: "관리자만 파일을 올릴 수 있습니다." }, 403);
+          const existing = await BUCKET.get(key);
+          const records = existing ? await existing.json() : [];
+          const allowed = records.some((row) => assignedTo(row, reviewer) &&
+            (row.attachments?.some((file) => file.url === pathname) ||
+              row.articleHtml?.includes('src="' + pathname + '"') ||
+              row.articleHtml?.includes('href="' + pathname + '"')));
+          if (!allowed) return json({ error: "파일을 찾을 수 없습니다." }, 404);
+        }
+        return await serveMedia(request, runtime, canWrite, media?.[1]);
+      }
+      return await technicalWorkspace(request, runtime, canWrite, reviewer);
     } catch {
       return json({ error: "기술 콘텐츠 저장소를 사용할 수 없습니다." }, 503);
     }
