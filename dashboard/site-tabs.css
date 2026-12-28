@@ -51,3 +51,9 @@ body[data-technical].editor-open #technical-list { height: calc(100dvh - 64px); 
 @media (max-width: 850px) {
   .site-tabs { flex-basis: 100%; }
 }
+
+/* Hide the Netlify preview feedback overlay on dashboard pages. */
+[data-netlify-deploy-id][data-netlify-site-id],
+iframe[title="Netlify Drawer"] {
+  display: none !important;
+}
