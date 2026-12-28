@@ -470,7 +470,12 @@ async function initialize() {
     rows = data.records;
     if (technical && canWrite && !data.reviewMailConfigured) {
       $("#review-mail-status").hidden = false;
-      $("#review-mail-status").textContent = "검토 알림 메일 · Gmail 연결 대기 (Netlify 환경변수 확인)";
+      $("#review-mail-status").textContent = ({
+        url_missing: "Gmail 연결 대기 · Netlify Functions에서 REVIEW_MAIL_WEBHOOK_URL을 읽을 수 없습니다.",
+        url_format: "Gmail 연결 대기 · URL을 Apps Script 배포 관리의 /exec 웹 앱 URL로 입력해 주세요.",
+        secret_missing: "Gmail 연결 대기 · Netlify Functions에서 REVIEW_MAIL_WEBHOOK_SECRET을 읽을 수 없습니다.",
+        secret_length: "Gmail 연결 대기 · 비밀값은 32자 이상이어야 합니다.",
+      })[data.reviewMailSetup] || "Gmail 연결 대기 · Netlify 환경변수를 확인해 주세요.";
     }
     refreshFilters();
     render();

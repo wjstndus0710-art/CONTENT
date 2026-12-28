@@ -132,6 +132,10 @@ async function technicalWorkspace(request, env, canWrite) {
       records,
       columns: technicalSeed.columns,
       reviewMailConfigured: Boolean(reviewMailConfig(env)),
+      reviewMailSetup: !env.REVIEW_MAIL_WEBHOOK_URL?.trim() ? "url_missing"
+        : !/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(env.REVIEW_MAIL_WEBHOOK_URL.trim()) ? "url_format"
+        : !env.REVIEW_MAIL_WEBHOOK_SECRET ? "secret_missing"
+        : env.REVIEW_MAIL_WEBHOOK_SECRET.length < 32 ? "secret_length" : "ready",
     });
   }
   if (request.method !== "PUT")
