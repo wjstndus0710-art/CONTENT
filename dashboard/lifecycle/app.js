@@ -470,7 +470,7 @@ async function initialize() {
     rows = data.records;
     if (technical && canWrite && !data.reviewMailConfigured) {
       $("#review-mail-status").hidden = false;
-      $("#review-mail-status").textContent = "검토 알림 메일 · Gmail 연결 대기";
+      $("#review-mail-status").textContent = "검토 알림 메일 · Gmail 연결 대기 (Netlify 환경변수 확인)";
     }
     refreshFilters();
     render();
