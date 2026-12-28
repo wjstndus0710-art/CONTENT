@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>기술 콘텐츠 관리</title>
+  <link rel="stylesheet" href="/content/styles.css">
+  <link rel="stylesheet" href="/lifecycle/styles.css">
+  <link rel="stylesheet" href="/technical/editor.css">
+<link rel="stylesheet" href="/site-tabs.css">
+  </head>
+<body data-technical>
+    <div class="site-tab-header">
+      <nav class="site-tabs" aria-label="주 메뉴">
+        <a href="/">마케팅 일지</a>
+        <a href="/content/">콘텐츠 관리</a>
+        <a href="/technical/" aria-current="page">기술 콘텐츠 관리</a>
+        <a href="/monthly-report.html">월간 리포트</a>
+      </nav>
+    </div>
+  <div class="app no-side lifecycle" id="technical-list">
+    <aside class="sidebar">
+      <div class="brand">콘텐츠 운영관리</div>
+      <nav class="nav" aria-label="콘텐츠 메뉴">
+        <div class="content-portal-links">
+          <a href="/">마케팅 일지</a>
+          <a href="/monthly-report.html">월간 리포트</a>
+        </div>
+        <div class="nav-section">콘텐츠 관리</div>
+        <a class="tab" href="/content/">콘텐츠 관리</a>
+        <a class="tab is-active" href="/technical/" aria-current="page">기술 콘텐츠 관리</a>
+      </nav>
+    </aside>
+    <main class="main-col">
+      <header class="page-head">
+        <div><h1>기술 콘텐츠 관리</h1><p>SIEM과 xCon 기술 콘텐츠의 원고 작성, 검수 및 발행 일정을 관리합니다.</p></div>
+
+      </header>
+      <div id="views" class="view-switch" aria-label="보기"></div>
+      <div id="technical-summary" class="technical-summary" aria-label="진행 현황"></div>
+      <form id="filters" class="technical-controls">
+        <input name="query" type="search" aria-label="통합 검색" placeholder="제목 또는 핵심 키워드 검색">
+        <details class="control-menu">
+          <summary class="btn">필터</summary>
+          <div class="control-popover">
+            <label>제품 구분<select name="purpose"></select></label>
+            <label>기술 담당자<select name="category"></select></label>
+            <label>진행 상태<select name="status"></select></label>
+            <label>날짜 기준<select name="dateColumn"><option>실제 발행일</option><option>예정 발행일</option><option>생성일시</option><option>콘텐츠 작성 요청일</option><option>원고 전달일</option></select></label>
+            <label>시작일<input name="from" type="date"></label>
+            <label>종료일<input name="to" type="date"></label>
+            <button class="btn" type="reset">필터 초기화</button>
+          </div>
+        </details>
+        <details class="control-menu">
+          <summary class="btn">정렬</summary>
+          <div class="control-popover">
+            <label>정렬 기준<select id="technical-sort">
+              <option value="">기본 순서</option><option value="컨텐츠 제목|1">제목 가나다순</option>
+              <option value="실제 발행일|-1">실제 발행일 최신순</option><option value="실제 발행일|1">실제 발행일 오래된 순</option>
+              <option value="예정 발행일|1">발행 예정일 빠른 순</option><option value="예정 발행일|-1">발행 예정일 늦은 순</option>
+            </select></label>
+          </div>
+        </details>
+        <details class="control-menu export-menu">
+          <summary class="btn">내보내기</summary>
+          <div class="control-popover">
+            <button type="button" class="btn" id="export-csv">CSV</button>
+            <button type="button" class="btn" id="export-excel">Excel</button>
+          </div>
+        </details>
+        <button id="add-record" type="button" class="btn btn-primary" hidden>신규 아티클 등록</button>
+      </form>
+      <div class="group-controls">
+        <span id="count"></span>
+        <button type="button" class="btn btn-ghost" id="groups-open">전체 펼치기</button>
+        <button type="button" class="btn btn-ghost" id="groups-close">전체 접기</button>
+      </div>
+      <button id="import-csv" hidden>CSV 가져오기</button>
+      <a class="btn" id="technical-login" href="/login.html?return=%2Ftechnical%2F" hidden>관리자 로그인</a>
+      <button id="import-technical" class="btn" type="button" hidden>원고 백업 가져오기</button>
+      <input id="technical-backup" type="file" accept=".json,application/json" hidden>
+      <input id="import-file" type="file" accept=".csv,text/csv" hidden>
+      <p id="review-mail-status" role="status" hidden></p>
+      <p id="feedback" role="status">기록을 불러오는 중입니다.</p>
+      <div class="table-scroll" tabindex="0" aria-label="콘텐츠 목록">
+        <table><thead></thead><tbody></tbody></table>
+      </div>
+    </main>
+  </div>
+  <dialog id="record-panel" aria-labelledby="panel-title">
+    <div id="editor-divider" role="separator" aria-label="편집 패널 너비" aria-orientation="vertical" aria-valuemin="35" aria-valuemax="82" aria-valuenow="70" tabindex="0"></div>
+    <form id="record-form">
+      <header class="editor-bar">
+        <span id="panel-title">아티클 편집</span>
+        <span id="panel-feedback" role="status"></span>
+        <div id="record-actions" hidden>
+          <button class="btn btn-sm" type="button" id="delete-record">삭제</button>
+          <button class="btn btn-primary btn-sm" type="submit">임시 저장</button>
+        </div>
+        <button type="button" id="expand-editor" class="btn btn-sm">전체 화면</button>
+        <button type="button" id="close-panel" class="btn btn-sm">닫기</button>
+      </header>
+      <div class="article-page">
+        <div id="article-title"></div>
+        <div id="article-primary" class="properties-grid"></div>
+        <details id="article-properties">
+          <summary>속성 더 보기</summary>
+          <div id="record-fields"></div>
+        </details>
+        <p id="body-origin" role="status" hidden></p>
+        <div id="editor-toolbar" class="editor-toolbar" role="toolbar" aria-label="본문 서식"></div>
+        <div id="article-body" class="article-body" role="textbox" aria-label="아티클 본문" aria-multiline="true" spellcheck="true"></div>
+        <textarea id="article-source" aria-label="HTML 원본" hidden></textarea>
+        <div id="article-preview" class="article-body" aria-label="본문 미리보기" hidden></div>
+        <ul id="article-attachments" aria-label="첨부파일"></ul>
+        <input id="editor-image" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" hidden>
+        <input id="editor-file" type="file" hidden>
+        <input id="editor-html-file" type="file" accept=".html,.htm,text/html" hidden>
+      </div>
+    </form>
+  </dialog>
+  <script src="/technical/status.js"></script>
+  <script src="/technical/editor.js"></script>
+  <script src="/lifecycle/app.js"></script>
+</body>
+</html>

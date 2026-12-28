@@ -13,6 +13,7 @@ web_files = (
     'index.html', 'styles.css', 'app.js', 'report-data.js',
     'monthly-report.html', 'monthly-report.js',
     'content/index.html', 'content/styles.css', 'content/app.js',
+    'site-tabs.css',
 )
 for name in web_files:
     relative = Path(name)
@@ -42,6 +43,11 @@ if netlify:
             )
             body = body.replace('<html lang="ko">', '<html lang="ko" data-auth="netlify">')
         path.write_text(body)
+    for name in ('technical/index.html', 'technical/status.js', 'technical/editor.js',
+                 'technical/editor.css', 'lifecycle/app.js', 'lifecycle/styles.css'):
+        path = out / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes((source / name).read_bytes())
     for name in ('login.html', 'login.js'):
         (out / name).write_bytes((source / 'netlify' / name).read_bytes())
 else:

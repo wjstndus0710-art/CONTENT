@@ -10,12 +10,15 @@
     <link rel="stylesheet" href="styles.css" />
     <script defer src="report-data.js"></script>
     <script defer src="app.js"></script>
-  </head>
+  <link rel="stylesheet" href="/site-tabs.css">
+</head>
   <body>
-    <header>
-      <a class="brand" href="./">마케팅 일지</a>
-      <nav class="portal-nav" aria-label="주 메뉴">
-        <a href="content/index.html">콘텐츠 관리</a>
+    <header class="site-tab-header">
+<nav class="site-tabs" aria-label="주 메뉴">
+        <a href="/" aria-current="page">마케팅 일지</a>
+        <a href="/content/">콘텐츠 관리</a>
+        <a href="/technical/">기술 콘텐츠 관리</a>
+        <a href="/monthly-report.html">월간 리포트</a>
       </nav>
       <div class="header-actions">
         <a class="sign-out" href="/signout-with-chatgpt" target="_top"
