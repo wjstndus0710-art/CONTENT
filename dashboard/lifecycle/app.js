@@ -468,6 +468,10 @@ async function initialize() {
     const data = await request("GET");
     ({ columns, revision, canWrite } = data);
     rows = data.records;
+    if (technical && canWrite && data.reviewMailConfigured) {
+      $("#review-mail-status").hidden = false;
+      $("#review-mail-status").textContent = "검토 알림 메일 · 설정 확인됨";
+    }
     if (technical && canWrite && !data.reviewMailConfigured) {
       $("#review-mail-status").hidden = false;
       $("#review-mail-status").textContent = ({
