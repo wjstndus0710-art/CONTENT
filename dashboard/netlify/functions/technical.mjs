@@ -3,9 +3,10 @@ import { getUser } from "@netlify/identity";
 import { createHash, randomBytes } from "node:crypto";
 import { headers, json } from "../../team/workspace.mjs";
 import { reviewMailConfig, sendReviewMail } from "../../team/review-mail.mjs";
+import { readTechnicalArchive } from "../../team/notion-archive.mjs";
 import { technicalStatus } from "../../team/technical-status.mjs";
 
-export const config = { path: ["/api/technical", "/api/technical-media", "/api/technical-media/*"] };
+export const config = { path: ["/api/technical", "/api/technical-import", "/api/technical-media", "/api/technical-media/*"] };
 const maxBytes = 5 * 1024 * 1024;
 const technicalSeed = { columns: ["컨텐츠 제목", "URL", "검토 요청 대상자", "담당자", "메모", "상태", "생성일시", "실제 발행일", "예정 발행일", "요약", "중요도", "컨텐츠 목적", "컨텐츠 종류", "협업 필요사항", "제품 구분", "작성자", "기술 담당자", "핵심 키워드", "콘텐츠 작성 요청일", "원고 전달일", "검수 상태", "발행 상태", "원고 및 참고 자료 링크", "비고", "진행 상태"], rows: [] };
 const key = "technical-content/v1.json";
@@ -205,6 +206,18 @@ export function createHandler({ identity = getUser, siteStore = getStore, env = 
       const admin = env.JOURNAL_ADMIN_EMAIL?.trim().toLowerCase();
       const user = await identity();
       if (!admin || user?.email?.trim().toLowerCase() !== admin) return json({ error: "관리자 로그인이 필요합니다." }, 401);
+      if (pathname === "/api/technical-import") {
+        if (request.method !== "POST" || request.headers.get("origin") !== origin) {
+          return json({ error: "올바른 원고 가져오기 요청이 필요합니다." }, 403);
+        }
+        const bytes = new Uint8Array(await request.arrayBuffer());
+        if (bytes.length > maxBytes) return json({ error: "ZIP은 5MB까지 가져올 수 있습니다." }, 413);
+        try {
+          return json(readTechnicalArchive(bytes, technicalSeed.columns));
+        } catch (error) {
+          return json({ error: /^[가-힣]/.test(error.message) ? error.message : "ZIP을 열 수 없습니다. Notion 내보내기 ZIP인지 확인해 주세요." }, 400);
+        }
+      }
       const scope = createHash("sha256").update(origin).digest("hex").slice(0, 16);
       const store = siteStore({ name: "marketing-technical-" + scope, consistency: "strong" });
       const BUCKET = {

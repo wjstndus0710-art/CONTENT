@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@netlify/blobs": "11.1.9",
-    "@netlify/identity": "2.0.1"
+    "@netlify/identity": "2.0.1",
+    "fflate": "^0.8.4",
+    "markdown-it": "^15.2.2"
   }
 }

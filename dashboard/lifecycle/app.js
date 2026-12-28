@@ -568,7 +568,22 @@ $("#technical-backup").onchange = async ({ target }) => {
   target.value = "";
   if (!file || !canWrite || busy) return;
   try {
-    const backup = JSON.parse(await file.text());
+    $("#feedback").textContent = "원고 백업 파일을 읽는 중입니다.";
+    const signature = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+    let backup;
+    if (signature[0] === 80 && signature[1] === 75) {
+      if (file.size > 5 * 1024 * 1024) throw new Error("ZIP은 5MB까지 가져올 수 있습니다.");
+      const response = await fetch("/api/technical-import", {
+        method: "POST",
+        headers: { "Content-Type": "application/zip" },
+        body: file,
+      });
+      backup = await response.json().catch(() => null);
+      if (!response.ok || !backup) throw new Error(backup?.error || "ZIP을 가져오지 못했습니다.");
+    } else {
+      try { backup = JSON.parse((await file.text()).replace(/^\uFEFF/, "")); }
+      catch { throw new Error("Notion 내보내기 ZIP 또는 원고 백업 JSON을 선택해 주세요."); }
+    }
     if (!Array.isArray(backup.columns) || JSON.stringify(backup.columns) !== JSON.stringify(columns) ||
         !Array.isArray(backup.records) || backup.records.some((row) => !row || typeof row.id !== "string" ||
           !Array.isArray(row.values) || row.values.length !== columns.length || row.values[columns.indexOf("작성자")] !== "전수연")) {
